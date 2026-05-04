@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASL 手语教练</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2d3a;
+    --accent: #6c5ce7;
+    --accent-hover: #7f70f0;
+    --text: #e4e6eb;
+    --text-dim: #8b8fa3;
+    --green: #00b894;
+    --yellow: #fdcb6e;
+    --red: #e17055;
+    --radius: 12px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 32px 20px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+  header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  header p {
+    color: var(--text-dim);
+    font-size: 15px;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 4px;
+    margin-bottom: 24px;
+  }
+  .tab {
+    flex: 1;
+    padding: 10px;
+    text-align: center;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-dim);
+    transition: all .2s;
+    border: none;
+    background: none;
+  }
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Upload area */
+  .upload-area {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    background: var(--card);
+  }
+  .upload-area:hover, .upload-area.dragover {
+    border-color: var(--accent);
+    background: rgba(108,92,231,.08);
+  }
+  .upload-area svg { margin-bottom: 12px; }
+  .upload-area p { color: var(--text-dim); font-size: 14px; }
+  .upload-area .filename {
+    margin-top: 8px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  input[type="file"] { display: none; }
+
+  /* Webcam */
+  .webcam-wrapper {
+    background: var(--card);
+    border-radius: var(--radius);
+    overflow: hidden;
+    position: relative;
+  }
+  #webcamVideo {
+    width: 100%;
+    display: block;
+    border-radius: var(--radius);
+    transform: scaleX(-1);
+  }
+  .webcam-controls {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  /* Buttons */
+  .btn {
+    padding: 10px 24px;
+    border-radius: 8px;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+  }
+  .btn-danger {
+    background: var(--red);
+    color: #fff;
+  }
+  .btn-outline {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-outline:hover { border-color: var(--text-dim); }
+
+  /* Options row */
+  .options {
+    display: flex;
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .options input {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 13px;
+  }
+  .options input::placeholder { color: var(--text-dim); }
+
+  /* Submit row */
+  .submit-row {
+    margin-top: 16px;
+    display: flex;
+    justify-content: center;
+  }
+  .submit-row .btn { min-width: 200px; padding: 12px 32px; font-size: 16px; }
+
+  /* Loading */
+  .loading {
+    text-align: center;
+    padding: 48px;
+    display: none;
+  }
+  .loading.active { display: block; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading p { color: var(--text-dim); font-size: 14px; }
+
+  /* Results */
+  #results { display: none; margin-top: 32px; }
+  #results.active { display: block; }
+
+  .result-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+  .result-card h3 {
+    font-size: 14px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 12px;
+  }
+
+  .prediction-main {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .sign-label {
+    font-size: 36px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .confidence-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .confidence-high { background: rgba(0,184,148,.15); color: var(--green); }
+  .confidence-medium { background: rgba(253,203,110,.15); color: var(--yellow); }
+  .confidence-low { background: rgba(225,112,85,.15); color: var(--red); }
+
+  .topk-list {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .topk-item {
+    background: rgba(255,255,255,.04);
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .topk-item .rank { color: var(--text-dim); margin-right: 4px; }
+
+  .coach-text {
+    font-size: 15px;
+    line-height: 1.75;
+    white-space: pre-wrap;
+  }
+
+  .meta-info {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 8px;
+  }
+
+  /* Recording indicator */
+  .rec-dot {
+    display: inline-block;
+    width: 10px; height: 10px;
+    background: var(--red);
+    border-radius: 50%;
+    margin-right: 6px;
+    animation: blink 1s infinite;
+  }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  .guide {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr);
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  .guide-video {
+    background: #000;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+  }
+  .guide-video iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .guide-notes {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .guide-notes h3, .practice-card h3 {
+    font-size: 14px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 10px;
+  }
+  .guide-notes ol, .guide-notes ul {
+    padding-left: 18px;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .guide-notes ul { margin-top: 10px; color: var(--text-dim); }
+
+  .practice-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr);
+    gap: 16px;
+  }
+  .practice-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .practice-stage {
+    position: relative;
+    overflow: hidden;
+    padding: 0;
+    background: #05060a;
+    aspect-ratio: 4 / 3;
+  }
+  #practiceVideo, #practiceCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+  }
+  #practiceCanvas { pointer-events: none; }
+  .state-pill {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(15,17,23,.82);
+    border: 1px solid rgba(255,255,255,.12);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .practice-controls {
+    display: grid;
+    gap: 10px;
+  }
+  .practice-controls label {
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .practice-controls input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #121520;
+    color: var(--text);
+  }
+  .practice-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .live-sign {
+    font-size: 32px;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .meter {
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255,255,255,.08);
+    margin-top: 8px;
+  }
+  .meter span {
+    display: block;
+    width: 0%;
+    height: 100%;
+    background: var(--green);
+    transition: width .2s;
+  }
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .stat {
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(255,255,255,.04);
+  }
+  .stat b {
+    display: block;
+    font-size: 20px;
+  }
+  .stat span {
+    color: var(--text-dim);
+    font-size: 11px;
+  }
+
+  @media (max-width: 760px) {
+    .guide, .practice-grid, .options { grid-template-columns: 1fr; }
+    .options { display: grid; }
+    .practice-actions .btn { flex: 1; padding-left: 12px; padding-right: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>ASL 手语教练</h1>
+    <p>上传视频或打开摄像头录制，AI 识别手语并给出教学反馈</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-panel="practicePanel">实时练习</button>
+    <button class="tab" data-panel="uploadPanel">AI Coaching 上传</button>
+    <button class="tab" data-panel="webcamPanel">AI Coaching 录制</button>
+  </div>
+
+  <!-- Real-time Practice Panel -->
+  <div id="practicePanel" class="panel active">
+    <section class="guide">
+      <div class="guide-video">
+        <iframe
+          src="https://www.youtube.com/embed/ianCxd71xIo"
+          title="ASL practice guide"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen></iframe>
+      </div>
+      <div class="guide-notes">
+        <h3>Practice Guide</h3>
+        <ol>
+          <li>Place your signing hand fully inside the camera view.</li>
+          <li>Hold the target sign steady for a beat.</li>
+          <li>Repeat until the confidence bar passes the goal line.</li>
+        </ol>
+        <ul>
+          <li>Common mistakes: cropped fingers, moving too fast, low light.</li>
+          <li>Keep your palm and wrist visible whenever possible.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="practice-grid">
+      <div class="practice-card practice-stage">
+        <video id="practiceVideo" autoplay muted playsinline></video>
+        <canvas id="practiceCanvas"></canvas>
+        <div class="state-pill" id="practiceState">idle</div>
+      </div>
+
+      <div class="practice-card">
+        <h3>Live Prediction</h3>
+        <div class="practice-controls">
+          <label>
+            Target sign
+            <input type="text" id="targetSign" value="hello" placeholder="hello">
+          </label>
+          <div class="practice-actions">
+            <button class="btn btn-primary" id="btnPracticeStart">开始实时练习</button>
+            <button class="btn btn-outline" id="btnPracticeStop" disabled>停止</button>
+          </div>
+        </div>
+
+        <div style="margin-top:16px">
+          <div class="live-sign" id="liveLabel">—</div>
+          <span class="confidence-badge confidence-low" id="liveBadge">waiting</span>
+          <div class="meter"><span id="confidenceMeter"></span></div>
+          <div class="meta-info" id="liveMeta">Buffer: 0 / 30</div>
+        </div>
+
+        <div class="topk-list" id="liveTopK" style="margin-top:14px"></div>
+
+        <div class="stats-row">
+          <div class="stat"><b id="xpValue">0</b><span>XP</span></div>
+          <div class="stat"><b id="streakValue">0</b><span>Streak</span></div>
+          <div class="stat"><b id="progressValue">0%</b><span>Progress</span></div>
+        </div>
+        <div class="meter"><span id="xpProgress"></span></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Upload Panel -->
+  <div id="uploadPanel" class="panel">
+    <div class="upload-area" id="dropZone">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6c5ce7" stroke-width="1.5">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <p>拖拽视频到这里，或点击选择文件</p>
+      <p style="font-size:12px; margin-top:4px">支持 .mp4 / .mov / .avi</p>
+      <div class="filename" id="fileName"></div>
+    </div>
+    <input type="file" id="fileInput" accept="video/*">
+  </div>
+
+  <!-- Webcam Panel -->
+  <div id="webcamPanel" class="panel">
+    <div class="webcam-wrapper">
+      <video id="webcamVideo" autoplay muted playsinline></video>
+      <div class="webcam-controls">
+        <button class="btn btn-primary" id="btnStartCam">打开摄像头</button>
+        <button class="btn btn-danger" id="btnRecord" style="display:none">
+          开始录制
+        </button>
+        <button class="btn btn-outline" id="btnStopCam" style="display:none">关闭</button>
+      </div>
+    </div>
+    <p id="recordStatus" style="text-align:center;margin-top:8px;font-size:13px;color:var(--text-dim)"></p>
+  </div>
+
+  <!-- Shared options -->
+  <div class="options coach-only">
+    <input type="text" id="userGoal" placeholder="学习目标（可选），如：learn family-related ASL vocabulary">
+    <input type="text" id="historyErrors" placeholder="易混淆词（可选），如：cloud,grandma">
+  </div>
+
+  <div class="submit-row coach-only">
+    <button class="btn btn-primary" id="btnSubmit" disabled>分析手语</button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loadingArea">
+    <div class="spinner"></div>
+    <p id="loadingText">正在提取手势特征并分析…</p>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="result-card">
+      <h3>识别结果</h3>
+      <div class="prediction-main">
+        <span class="sign-label" id="resLabel">—</span>
+        <span class="confidence-badge" id="resBadge">—</span>
+      </div>
+      <div class="topk-list" id="resTopK"></div>
+      <div class="meta-info" id="resMeta"></div>
+    </div>
+    <div class="result-card">
+      <h3>教练反馈</h3>
+      <div class="coach-text" id="resCoach"></div>
+    </div>
+    <div class="submit-row" style="margin-top:24px">
+      <button class="btn btn-outline" id="btnReset">再来一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script>
+const API = window.location.protocol === 'file:' ? 'http://localhost:8000' : window.location.origin;
+let selectedFile = null;
+
+// --- Tabs ---
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.panel).classList.add('active');
+    document.querySelectorAll('.coach-only').forEach(el => {
+      el.style.display = tab.dataset.panel === 'practicePanel' ? 'none' : '';
+    });
+    updateSubmitState();
+  });
+});
+document.querySelectorAll('.coach-only').forEach(el => { el.style.display = 'none'; });
+
+// --- File Upload ---
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileName = document.getElementById('fileName');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length) handleFile(fileInput.files[0]);
+});
+
+function handleFile(f) {
+  selectedFile = f;
+  fileName.textContent = f.name;
+  updateSubmitState();
+}
+
+// --- Webcam ---
+const webcamVideo = document.getElementById('webcamVideo');
+const btnStartCam = document.getElementById('btnStartCam');
+const btnRecord = document.getElementById('btnRecord');
+const btnStopCam = document.getElementById('btnStopCam');
+const recordStatus = document.getElementById('recordStatus');
+let mediaStream = null;
+let mediaRecorder = null;
+let recordedChunks = [];
+let isRecording = false;
+
+btnStartCam.addEventListener('click', async () => {
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    webcamVideo.srcObject = mediaStream;
+    btnStartCam.style.display = 'none';
+    btnRecord.style.display = '';
+    btnStopCam.style.display = '';
+  } catch (e) {
+    alert('无法打开摄像头: ' + e.message);
+  }
+});
+
+btnRecord.addEventListener('click', () => {
+  if (!isRecording) {
+    recordedChunks = [];
+    mediaRecorder = new MediaRecorder(mediaStream, { mimeType: 'video/webm' });
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(recordedChunks, { type: 'video/webm' });
+      selectedFile = new File([blob], 'recording.webm', { type: 'video/webm' });
+      recordStatus.textContent = `录制完成 (${(blob.size/1024/1024).toFixed(1)} MB)`;
+      updateSubmitState();
+    };
+    mediaRecorder.start();
+    isRecording = true;
+    btnRecord.innerHTML = '<span class="rec-dot"></span>停止录制';
+    recordStatus.textContent = '正在录制…';
+  } else {
+    mediaRecorder.stop();
+    isRecording = false;
+    btnRecord.textContent = '重新录制';
+  }
+});
+
+btnStopCam.addEventListener('click', () => {
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+    webcamVideo.srcObject = null;
+    mediaStream = null;
+  }
+  if (isRecording && mediaRecorder) {
+    mediaRecorder.stop();
+    isRecording = false;
+  }
+  btnStartCam.style.display = '';
+  btnRecord.style.display = 'none';
+  btnStopCam.style.display = 'none';
+  btnRecord.textContent = '开始录制';
+  recordStatus.textContent = '';
+});
+
+// --- Real-time Practice Mode ---
+const practiceVideo = document.getElementById('practiceVideo');
+const practiceCanvas = document.getElementById('practiceCanvas');
+const practiceCtx = practiceCanvas.getContext('2d');
+const practiceState = document.getElementById('practiceState');
+const btnPracticeStart = document.getElementById('btnPracticeStart');
+const btnPracticeStop = document.getElementById('btnPracticeStop');
+const targetSign = document.getElementById('targetSign');
+const liveLabel = document.getElementById('liveLabel');
+const liveBadge = document.getElementById('liveBadge');
+const liveTopK = document.getElementById('liveTopK');
+const liveMeta = document.getElementById('liveMeta');
+const confidenceMeter = document.getElementById('confidenceMeter');
+const xpValue = document.getElementById('xpValue');
+const streakValue = document.getElementById('streakValue');
+const progressValue = document.getElementById('progressValue');
+const xpProgress = document.getElementById('xpProgress');
+
+let practiceStream = null;
+let hands = null;
+let practiceRunning = false;
+let frameBuffer = [];
+let lastPredictAt = 0;
+let predictionBusy = false;
+let lastRewardAt = 0;
+let xp = 0;
+let streak = 0;
+let noHandFrames = 0;
+
+function setPracticeState(text, tone = 'neutral') {
+  practiceState.textContent = text;
+  const color = tone === 'ok' ? 'rgba(0,184,148,.9)' : tone === 'error' ? 'rgba(225,112,85,.9)' : 'rgba(15,17,23,.82)';
+  practiceState.style.background = color;
+}
+
+function drawHand(landmarks) {
+  const rect = practiceVideo.getBoundingClientRect();
+  const width = Math.max(1, Math.floor(rect.width));
+  const height = Math.max(1, Math.floor(rect.height));
+  if (practiceCanvas.width !== width || practiceCanvas.height !== height) {
+    practiceCanvas.width = width;
+    practiceCanvas.height = height;
+  }
+  practiceCtx.clearRect(0, 0, width, height);
+  if (!landmarks) return;
+  practiceCtx.fillStyle = '#00b894';
+  practiceCtx.strokeStyle = 'rgba(0,184,148,.55)';
+  practiceCtx.lineWidth = 2;
+  const pairs = [
+    [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+    [0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],
+    [0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]
+  ];
+  pairs.forEach(([a, b]) => {
+    practiceCtx.beginPath();
+    practiceCtx.moveTo((1 - landmarks[a].x) * width, landmarks[a].y * height);
+    practiceCtx.lineTo((1 - landmarks[b].x) * width, landmarks[b].y * height);
+    practiceCtx.stroke();
+  });
+  landmarks.forEach(pt => {
+    practiceCtx.beginPath();
+    practiceCtx.arc((1 - pt.x) * width, pt.y * height, 4, 0, Math.PI * 2);
+    practiceCtx.fill();
+  });
+}
+
+function normalizeHandFrame(landmarks) {
+  return landmarks.map(pt => [pt.x, pt.y, pt.z || 0]);
+}
+
+function updatePracticeStats() {
+  xpValue.textContent = xp;
+  streakValue.textContent = streak;
+  const progress = Math.min(100, xp % 100);
+  progressValue.textContent = `${progress}%`;
+  xpProgress.style.width = `${progress}%`;
+}
+
+function renderLivePrediction(data) {
+  liveLabel.textContent = data.predicted_label || '—';
+  const pct = Math.round((data.predicted_prob || 0) * 100);
+  liveBadge.textContent = `${data.confidence || 'low'} (${pct}%)`;
+  liveBadge.className = `confidence-badge confidence-${data.confidence || 'low'}`;
+  confidenceMeter.style.width = `${pct}%`;
+  liveTopK.innerHTML = (data.topk_predictions || []).map(p =>
+    `<span class="topk-item"><span class="rank">#${p.rank}</span>${p.label} ${(p.prob * 100).toFixed(1)}%</span>`
+  ).join('');
+
+  const target = targetSign.value.trim().toLowerCase();
+  const label = (data.predicted_label || '').toLowerCase();
+  const correct = target && label === target && data.predicted_prob > 0.8;
+  const now = Date.now();
+  if (correct && now - lastRewardAt > 2500) {
+    xp += 10;
+    streak += 1;
+    lastRewardAt = now;
+  } else if (target && label !== target && data.predicted_prob > 0.65) {
+    streak = 0;
+  }
+  updatePracticeStats();
+}
+
+async function predictLiveBuffer() {
+  if (predictionBusy || frameBuffer.length < 30) return;
+  predictionBusy = true;
+  try {
+    const resp = await fetch(`${API}/predict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ frames: frameBuffer.slice(-30), topk: 3 }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || 'prediction failed');
+    setPracticeState('detecting', 'ok');
+    renderLivePrediction(data);
+  } catch (e) {
+    setPracticeState('error', 'error');
+    liveMeta.textContent = `Error: ${e.message}`;
+  } finally {
+    predictionBusy = false;
+  }
+}
+
+function onHandsResults(results) {
+  if (!practiceRunning) return;
+  const landmarks = results.multiHandLandmarks && results.multiHandLandmarks[0];
+  if (!landmarks) {
+    noHandFrames += 1;
+    drawHand(null);
+    if (noHandFrames > 8) setPracticeState('no hand');
+    liveMeta.textContent = `Buffer: ${frameBuffer.length} / 30`;
+    return;
+  }
+
+  noHandFrames = 0;
+  frameBuffer.push(normalizeHandFrame(landmarks));
+  frameBuffer = frameBuffer.slice(-30);
+  drawHand(landmarks);
+  liveMeta.textContent = `Buffer: ${frameBuffer.length} / 30`;
+
+  const now = Date.now();
+  if (now - lastPredictAt >= 500) {
+    lastPredictAt = now;
+    predictLiveBuffer();
+  }
+}
+
+async function practiceLoop() {
+  if (!practiceRunning || !hands) return;
+  if (practiceVideo.readyState >= 2) {
+    await hands.send({ image: practiceVideo });
+  }
+  requestAnimationFrame(practiceLoop);
+}
+
+btnPracticeStart.addEventListener('click', async () => {
+  try {
+    if (!window.Hands) throw new Error('MediaPipe Hands failed to load');
+    setPracticeState('detecting');
+    frameBuffer = [];
+    noHandFrames = 0;
+    practiceStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    practiceVideo.srcObject = practiceStream;
+    await practiceVideo.play();
+
+    hands = new Hands({
+      locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+    });
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.65,
+      minTrackingConfidence: 0.65,
+    });
+    hands.onResults(onHandsResults);
+
+    practiceRunning = true;
+    btnPracticeStart.disabled = true;
+    btnPracticeStop.disabled = false;
+    practiceLoop();
+  } catch (e) {
+    setPracticeState('error', 'error');
+    liveMeta.textContent = `Error: ${e.message}`;
+  }
+});
+
+btnPracticeStop.addEventListener('click', () => {
+  practiceRunning = false;
+  if (practiceStream) {
+    practiceStream.getTracks().forEach(track => track.stop());
+    practiceStream = null;
+  }
+  practiceVideo.srcObject = null;
+  frameBuffer = [];
+  drawHand(null);
+  setPracticeState('idle');
+  liveMeta.textContent = 'Buffer: 0 / 30';
+  btnPracticeStart.disabled = false;
+  btnPracticeStop.disabled = true;
+});
+
+// --- Submit ---
+const btnSubmit = document.getElementById('btnSubmit');
+const loadingArea = document.getElementById('loadingArea');
+const results = document.getElementById('results');
+
+function updateSubmitState() {
+  btnSubmit.disabled = !selectedFile;
+}
+
+btnSubmit.addEventListener('click', async () => {
+  if (!selectedFile) return;
+
+  btnSubmit.disabled = true;
+  results.classList.remove('active');
+  loadingArea.classList.add('active');
+
+  const form = new FormData();
+  form.append('video', selectedFile);
+  form.append('topk', '5');
+  const goal = document.getElementById('userGoal').value.trim();
+  const errors = document.getElementById('historyErrors').value.trim();
+  if (goal) form.append('user_goal', goal);
+  if (errors) form.append('history_errors', errors);
+
+  try {
+    const resp = await fetch(`${API}/coach_video`, { method: 'POST', body: form });
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      alert('Error: ' + (data.detail || JSON.stringify(data)));
+      return;
+    }
+
+    renderResults(data);
+  } catch (e) {
+    alert('请求失败: ' + e.message);
+  } finally {
+    loadingArea.classList.remove('active');
+    btnSubmit.disabled = false;
+  }
+});
+
+function renderResults(d) {
+  document.getElementById('resLabel').textContent = d.predicted_label;
+
+  const badge = document.getElementById('resBadge');
+  badge.textContent = d.confidence + ` (${(d.predicted_prob * 100).toFixed(1)}%)`;
+  badge.className = 'confidence-badge confidence-' + d.confidence;
+
+  const topk = document.getElementById('resTopK');
+  topk.innerHTML = d.topk_predictions.map(p =>
+    `<span class="topk-item"><span class="rank">#${p.rank}</span>${p.label} ${(p.prob*100).toFixed(1)}%</span>`
+  ).join('');
+
+  document.getElementById('resMeta').textContent = d.num_frames ? `提取了 ${d.num_frames} 帧` : '';
+  document.getElementById('resCoach').textContent = d.coach_feedback;
+
+  results.classList.add('active');
+  results.scrollIntoView({ behavior: 'smooth' });
+}
+
+// --- Reset ---
+document.getElementById('btnReset').addEventListener('click', () => {
+  results.classList.remove('active');
+  selectedFile = null;
+  fileName.textContent = '';
+  fileInput.value = '';
+  recordStatus.textContent = '';
+  updateSubmitState();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+</script>
+</body>
+</html>
